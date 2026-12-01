@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#4A148C">
+<title>QEC Academy — Sales Portal</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>">
+<style>
+  html, body { margin: 0; height: 100%; background: #4A148C; overflow: hidden; }
+  #app { border: 0; width: 100%; height: 100vh; height: 100dvh; display: block; }
+  #help { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); display: none;
+          font: 13px Arial, sans-serif; color: #fff; background: rgba(0,0,0,.45); padding: 6px 12px; border-radius: 16px; }
+  #help a { color: #FFC107; }
+</style>
+</head>
+<body>
+<!-- QEC Academy Sales Portal gateway. The portal itself runs on Google Apps Script (QEC CRM). Sign-in needs Member ID + PIN. -->
+<iframe id="app" title="QEC Academy Sales Portal"
+        src="https://script.google.com/macros/s/AKfycbyiU8s2-_CFezMKQaLtOLmHBuq9DOD8vQejOp1P-yAnkgAWZGuMnGjgyfxEI7VyxLEGsQ/exec"
+        allow="clipboard-write"></iframe>
+<div id="help">Page not loading? <a href="https://script.google.com/macros/s/AKfycbyiU8s2-_CFezMKQaLtOLmHBuq9DOD8vQejOp1P-yAnkgAWZGuMnGjgyfxEI7VyxLEGsQ/exec" target="_top">Open the portal directly</a></div>
+<script>
+  // Show the fallback link only if the portal has not loaded after 12 seconds.
+  var loaded = false;
+  document.getElementById('app').addEventListener('load', function () { loaded = true; });
+  setTimeout(function () { if (!loaded) document.getElementById('help').style.display = 'block'; }, 12000);
+</script>
+</body>
+</html>
