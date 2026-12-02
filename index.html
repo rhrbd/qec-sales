@@ -59,6 +59,8 @@
     "window.google={script:{run:mk(null,null),host:{close:function(){}}}};})();<\/script>";
 
   function paint(html) {
+    /* document.open() only replaces the page once parsing has finished */
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", function () { setTimeout(function () { paint(html); }, 0); }); return; }
     var i = html.search(/<head[^>]*>/i);
     html = i >= 0 ? html.replace(/<head[^>]*>/i, function (m) { return m + SHIM; }) : SHIM + html;
     document.open(); document.write(html); document.close();
