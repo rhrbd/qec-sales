@@ -6,6 +6,11 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#4A148C">
 <title>QEC Academy — Sales Portal</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QEC Sales">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <style>
@@ -49,7 +54,10 @@
   }
 
   /* google.script.run stand-in, so the portal screen works unchanged outside Google. */
-  var SHIM = "<script>(function(){var A=" + JSON.stringify(API) + ";var RD={portalBoot:1,portalHistory:1};" +
+  var APPTAGS = '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png">' +
+    '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="QEC Sales"><meta name="theme-color" content="#4A148C">';
+  if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("/sw.js"); } catch (e) {} }
+  var SHIM = APPTAGS + "<script>(function(){var A=" + JSON.stringify(API) + ";var RD={portalBoot:1,portalHistory:1};" +
     "function go(k,a,n){return fetch(A,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({rpc:k,args:a})})" +
     ".then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).catch(function(e){if(n>1)return go(k,a,n-1);throw e;});}" +
     "function mk(s,f){return new Proxy({},{get:function(_,k){if(k==='withSuccessHandler')return function(x){return mk(x,f);};" +
