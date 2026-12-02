@@ -6,26 +6,86 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#4A148C">
 <title>QEC Academy — Sales Portal</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <style>
-  html, body { margin: 0; height: 100%; background: #4A148C; overflow: hidden; }
-  #app { border: 0; width: 100%; height: 100vh; height: 100dvh; display: block; }
-  #help { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); display: none;
-          font: 13px Arial, sans-serif; color: #fff; background: rgba(0,0,0,.45); padding: 6px 12px; border-radius: 16px; }
-  #help a { color: #FFC107; }
+  html,body{margin:0;height:100%;background:#4A148C;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+  .box{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;box-sizing:border-box}
+  .logo{font-size:22px;font-weight:700;letter-spacing:.3px}
+  .sp{width:42px;height:42px;border-radius:50%;border:4px solid rgba(255,255,255,.25);border-top-color:#F3AE3C;animation:r .8s linear infinite}
+  @keyframes r{to{transform:rotate(360deg)}}
+  .msg{font-size:15px;opacity:.9;max-width:340px;line-height:1.5}
+  .btn{display:inline-block;margin:6px;padding:11px 18px;border-radius:999px;background:#F3AE3C;color:#2b0a3d;font-weight:700;text-decoration:none;border:0;font-size:15px;cursor:pointer}
+  .btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.5)}
 </style>
 </head>
 <body>
-<!-- QEC Academy Sales Portal gateway. The portal itself runs on Google Apps Script (QEC CRM). Sign-in needs Member ID + PIN. -->
-<iframe id="app" title="QEC Academy Sales Portal"
-        src="https://script.google.com/macros/s/AKfycbyiU8s2-_CFezMKQaLtOLmHBuq9DOD8vQejOp1P-yAnkgAWZGuMnGjgyfxEI7VyxLEGsQ/exec"
-        allow="clipboard-write"></iframe>
-<div id="help">Page not loading? <a href="https://script.google.com/macros/s/AKfycbyiU8s2-_CFezMKQaLtOLmHBuq9DOD8vQejOp1P-yAnkgAWZGuMnGjgyfxEI7VyxLEGsQ/exec" target="_top">Open the portal directly</a></div>
+<div class="box" id="boot">
+  <div class="logo">🎓 QEC Academy · Sales Portal</div>
+  <div class="sp" id="sp"></div>
+  <div class="msg" id="msg">Opening the portal…</div>
+  <div id="act"></div>
+</div>
 <script>
-  // Show the fallback link only if the portal has not loaded after 12 seconds.
-  var loaded = false;
-  document.getElementById('app').addEventListener('load', function () { loaded = true; });
-  setTimeout(function () { if (!loaded) document.getElementById('help').style.display = 'block'; }, 12000);
+/*
+  sales.qecacademy.com — the Sales Portal, served from GitHub Pages (fast, no Google sign-in page).
+  The screen (PORTAL_HTML in the CRM Apps Script) is fetched once, saved on this device and shown
+  instantly on every later visit; a fresh copy is checked in the background on each visit.
+  Every data call goes to the CRM web app as a small JSON request (doPost ➜ portalRpc_).
+*/
+(function () {
+  var API = "https://script.google.com/macros/s/AKfycbyiU8s2-_CFezMKQaLtOLmHBuq9DOD8vQejOp1P-yAnkgAWZGuMnGjgyfxEI7VyxLEGsQ/exec";
+  var KEY = "qecSalesPortal:" + API.slice(-12);
+  var READS = { portalBoot: 1, portalHistory: 1, portalHtml: 1, ping: 1 };
+
+  function call(fn, args, tries) {
+    tries = tries == null ? (READS[fn] ? 2 : 1) : tries;
+    return fetch(API, {
+      method: "POST", credentials: "omit", redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ rpc: fn, args: args || [] })
+    }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .catch(function (e) { if (tries > 1) return call(fn, args, tries - 1); throw e; });
+  }
+
+  /* google.script.run stand-in, so the portal screen works unchanged outside Google. */
+  var SHIM = "<script>(function(){var A=" + JSON.stringify(API) + ";var RD={portalBoot:1,portalHistory:1};" +
+    "function go(k,a,n){return fetch(A,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({rpc:k,args:a})})" +
+    ".then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).catch(function(e){if(n>1)return go(k,a,n-1);throw e;});}" +
+    "function mk(s,f){return new Proxy({},{get:function(_,k){if(k==='withSuccessHandler')return function(x){return mk(x,f);};" +
+    "if(k==='withFailureHandler')return function(x){return mk(s,x);};if(k==='withUserObject')return function(){return mk(s,f);};" +
+    "return function(){var a=[].slice.call(arguments);go(k,a,RD[k]?2:1).then(function(j){if(j&&('r' in j)){if(s)s(j.r);}else if(f)f(new Error(j&&j.err||'Error'));})" +
+    ".catch(function(e){if(f)f(e);});};}});}" +
+    "window.google={script:{run:mk(null,null),host:{close:function(){}}}};})();<\/script>";
+
+  function paint(html) {
+    var i = html.search(/<head[^>]*>/i);
+    html = i >= 0 ? html.replace(/<head[^>]*>/i, function (m) { return m + SHIM; }) : SHIM + html;
+    document.open(); document.write(html); document.close();
+  }
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  function save(o) { try { localStorage.setItem(KEY, JSON.stringify({ v: o.v, html: o.html })); } catch (e) {} }
+  function fail() {
+    document.getElementById("sp").style.display = "none";
+    document.getElementById("msg").textContent = "Could not reach the portal. Check the internet connection and try again.";
+    document.getElementById("act").innerHTML = '<button class="btn" onclick="location.reload()">Try Again</button>' +
+      '<a class="btn ghost" href="' + API + '" rel="noopener">Open Backup Portal</a>';
+  }
+
+  var cached = load();
+  var fresh = call("portalHtml").then(function (res) {
+    var o = res && res.r;
+    if (!o || !o.ok || !o.html) throw new Error("bad response");
+    if (!cached || cached.v !== o.v) save(o);
+    return o;
+  });
+  if (cached && cached.html) {
+    paint(cached.html);                         /* instant: the copy saved on this device */
+    fresh.catch(function () {});                /* also wakes the server before sign-in   */
+  } else {
+    fresh.then(function (o) { paint(o.html); }, fail);
+  }
+})();
 </script>
 </body>
 </html>
