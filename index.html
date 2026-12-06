@@ -105,7 +105,11 @@ return o;
 });
 if (cached && cached.html) {
 paint(cached.html); /* instant: the copy saved on this device */
-fresh.catch(function () {}); /* also wakes the server before sign-in */
+fresh.then(function (o) { /* a newer portal was published: switch to it at once (unless the user is typing) */
+if (o.v === cached.v) return;
+var swap = function () { var a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value) { setTimeout(swap, 4000); return; } location.reload(); };
+swap();
+}, function () {}); /* also wakes the server before sign-in */
 } else {
 fresh.then(function (o) { paint(o.html); }, fail);
 }
