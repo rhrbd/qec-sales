@@ -6,7 +6,7 @@
 (function () {
   if (window.__qecWeb || !/^sales\./i.test(location.hostname) && !window.QEC_WEB_API) return; window.__qecWeb = 1;
   var API = window.QEC_WEB_API || 'https://admin.' + location.hostname.replace(/^sales\./i, '') + '/api/fast/web/';
-  var W = { on: false, d: null, k: '', tag: '', err: '', seen: null, busy: 0, wait: 0, tab: 'open' }, EV = 45000;
+  var W = { on: false, d: null, k: '', tag: '', err: '', seen: null, busy: 0, wait: 0, tab: 'open', pg: 'web', fx: null }, EV = 45000;
   function q(s, r) { return (r || document).querySelector(s); }
   function all(s, r) { return [].slice.call((r || document).querySelectorAll(s)); }
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -42,7 +42,7 @@
     return ask('list').then(function (r) {
       W.busy = 0; if (!signed() || S.token !== tok) return;
       if (!r || !r.ok) { W.err = (r && r.error) || 'Could not load.'; W.wait = Date.now() + 60000; if (W.on && !W.d) view(); return; }
-      W.err = ''; news(r); var same = JSON.stringify(W.d) === JSON.stringify(r); W.d = r; if (!same) { marks(); if (W.on && !typing()) view(); }
+      W.err = ''; news(r); fixNews(r); var same = JSON.stringify(W.d) === JSON.stringify(r); W.d = r; if (!same) { marks(); if (W.on && W.pg !== 'mail' && !typing()) view(); }
     }, function (e) { W.busy = 0; W.wait = Date.now() + (e && e.signin ? 600000 : 60000); W.err = (e && e.error) || 'No connection. Trying again.'; if (W.on && !W.d) view(); });
   }
   function typing() { var a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#qwBox')); }
@@ -50,7 +50,7 @@
   /* ---- a new request: moving card with a Grab button, and a short sound ---- */
   function news(r) {
     var ids = r.open.map(function (x) { return x.id; }), old = W.seen; W.seen = ids;
-    all('.qwn').forEach(function (n) { if (ids.indexOf(+n.getAttribute('data-id')) < 0) n.remove(); });
+    all('.qwn').forEach(function (n) { if (n.getAttribute('data-id') !== 'fix' && ids.indexOf(+n.getAttribute('data-id')) < 0) n.remove(); });
     var fresh = old ? r.open.filter(function (x) { return old.indexOf(x.id) < 0; }) : r.open.slice(0, 1);
     if (!fresh.length || W.on || r.me.view) return;
     var x = fresh[fresh.length - 1], more = r.open.length - 1, n = document.createElement('div');
@@ -63,24 +63,35 @@
 
   /* ---- menu entries ---- */
   function badge() { var n = W.d ? W.d.open.length + W.d.mine.filter(function (x) { return x.status === 'Working'; }).length : 0; return n ? '<span class="bd">' + n + '</span>' : ''; }
+  /* students of this person whose name or Gmail is not right: an own menu entry, only while there is something to correct */
+  function fixMarks() {
+    var n = W.d && W.d.fix ? W.d.fix.length : 0, rail = q('#app>aside.rail .box'), tabs = q('#app .tabs'), a = q('#qwFix'), b = q('#qwFixT'), bd = n ? '<span class="bd">' + n + '</span>' : '', on = W.on && W.pg === 'fix';
+    if (!n && !on) { if (a) a.remove(); if (b) b.remove(); return; }
+    if (rail && !a) { a = document.createElement('button'); a.id = 'qwFix'; a.className = 'nv'; a.setAttribute('data-qw', 'fix'); var w = q('#qwNav'); if (w) w.parentNode.insertBefore(a, w); else rail.appendChild(a); }
+    if (a) { a.innerHTML = '<span class="i"></span>Correct Details' + bd; a.classList.toggle('on', on); }
+    if (tabs && !b) { b = document.createElement('button'); b.id = 'qwFixT'; b.className = 'tb'; b.setAttribute('data-qw', 'fix'); tabs.appendChild(b); }
+    if (b) { b.innerHTML = '<span></span>Correct' + bd; b.classList.toggle('on', on); }
+  }
   function marks() {
-    if (!signed()) return;
+    if (!signed()) return; setTimeout(function () { fixMarks(); mailMarks(); }, 0);
     var rail = q('#app>aside.rail .box'), tabs = q('#app .tabs'), a = q('#qwNav'), b = q('#qwTab');
     if (rail && !a) { a = document.createElement('button'); a.id = 'qwNav'; a.className = 'nv'; a.setAttribute('data-qw', 'open'); var after = q('.nv[data-tab="dues"]', rail) || q('.nv', rail); if (after) after.parentNode.insertBefore(a, after.nextSibling); }
-    if (a) { a.innerHTML = '<span class="i"></span>Website Requests' + badge(); a.classList.toggle('on', W.on); }
+    if (a) { a.innerHTML = '<span class="i"></span>Website Requests' + badge(); a.classList.toggle('on', W.on && W.pg === 'web'); }
     if (tabs && !b) { b = document.createElement('button'); b.id = 'qwTab'; b.className = 'tb'; b.setAttribute('data-qw', 'open'); tabs.appendChild(b); }
-    if (b) { b.innerHTML = '<span></span>Website' + badge(); b.classList.toggle('on', W.on); }
-    if (W.on) all('#app .nv.on,#app .tb.on').forEach(function (x) { if (x !== a && x !== b) x.classList.remove('on'); });
+    if (b) { b.innerHTML = '<span></span>Website' + badge(); b.classList.toggle('on', W.on && W.pg === 'web'); }
+    if (W.on) all('#app .nv.on,#app .tb.on').forEach(function (x) { if (x !== a && x !== b && !/^qw(Fix|Mail)/.test(x.id)) x.classList.remove('on'); });
   }
 
   /* ---- the page ---- */
   function wa(p, t) { return 'https://wa.me/88' + E(p) + '?text=' + encodeURIComponent(t); }
   function line(x) { return join([x.items && x.items + (x.copies > 1 ? ' × ' + x.copies : ''), x.cls, x.area]); }
   function view() {
-    var m = q('#app main'); if (!m || !signed()) return; marks(); var h1 = q('#app .dtop h1'); if (h1) h1.textContent = 'Website Requests';
+    var m = q('#app main'); if (!m || !signed()) return; marks(); var h1 = q('#app .dtop h1'); if (h1) h1.textContent = W.pg === 'fix' ? 'Correct Details' : W.pg === 'mail' ? 'Mailbox' : 'Website Requests';
     all('.qwn').forEach(function (n) { n.remove(); });
     var d = W.d, o = '<div id="qwBox">';
     if (!d) { m.innerHTML = o + '<div class="card">' + (W.err ? E(W.err) + ' <button class="btn" data-qw="again">Try Again</button>' : 'Loading…') + '</div></div>'; return; }
+    if (W.pg === 'mail') { if (W.m && W.m.write && q('#qmB')) return; m.innerHTML = o + mails() + '</div>'; mailFrame(); return; }
+    if (W.pg === 'fix') { m.innerHTML = o + fixes(d) + '</div>'; return; }
     var work = d.mine.filter(function (x) { return x.status === 'Working'; }), done = d.mine.filter(function (x) { return x.status !== 'Working'; }), T = [['open', 'Open To Everyone', d.open.length], ['mine', 'Mine', work.length], ['demo', 'Demo Classes', d.demos.length]];
     o += '<div class="qwt" role="tablist">' + T.map(function (t) { return '<button role="tab" aria-selected="' + (W.tab === t[0]) + '" class="' + (W.tab === t[0] ? 'on' : '') + '" data-qw="tab|' + t[0] + '">' + t[1] + (t[2] ? ' (' + t[2] + ')' : '') + '</button>'; }).join('') + '</div>';
     if (d.me.view) o += '<div class="card mut">View only.</div>';
@@ -96,6 +107,39 @@
     }
     m.innerHTML = o + '</div>';
   }
+  function fixes(d) {
+    var L = d.fix || [], box = function (x, i, k, l, v) { return '<div style="margin-top:12px"><label class="fl" for="qf' + k + x.id + '">' + l + '</label><input class="in" id="qf' + k + x.id + '" data-f="' + k + '" type="' + (k === 'gmail' ? 'email' : 'text') + '" autocomplete="off" maxlength="' + (k === 'gmail' ? 120 : 80) + '" value="' + E(i.fix || v) + '"' + (d.me.view ? ' disabled' : '') + '><div class="qfe">' + E(i.t) + (i.fix && v && i.fix !== v ? (/\?$/.test(i.t) ? '' : '.') + ' Now: ' + E(v) : '') + '</div>' + (i.ask && !d.me.view ? '<label class="qfk"><input type="checkbox" data-ok="' + k + '"> The family says it is right as written</label>' : '') + '</div>'; };
+    if (!L.length) return '<div class="card mut">All names and Gmail addresses of your students are in order.</div>';
+    return '<div class="card mut">These students were admitted by you. Write the full name as on the birth certificate and a working Gmail. Without a right Gmail the student cannot enter the class. Operations sees this list too.</div>' + L.map(function (x) {
+      var n = x.issues.filter(function (i) { return i.k === 'name'; })[0], g = x.issues.filter(function (i) { return i.k === 'gmail'; })[0];
+      return '<div class="card" data-fix="' + x.id + '"><b>' + E(x.name) + '</b><div class="mut">' + join([x.student_id, x.cls, x.guardian, x.phone]) + '</div>' + (n ? box(x, n, 'name', 'Full name', x.name) : '') + (g ? box(x, g, 'gmail', 'Student Gmail', x.gmail) : '') + '<div class="qfe qfx" role="alert"></div><div class="acts">' + (d.me.view ? '' : '<button class="btn p" data-qw="fixsave|' + x.id + '">Save</button>') + (x.phone ? '<a class="btn" href="tel:' + E(x.phone) + '">Call</a><a class="btn g" target="_blank" rel="noopener" href="' + wa(x.phone, 'Assalamu Alaikum. This is QEC Academy. Please send us the ' + [n && 'full name of ' + x.name + ' (in English, as on the birth certificate)', g && (n ? 'correct Gmail address' : 'correct Gmail address of ' + x.name)].filter(Boolean).join(' and the ') + '. Thank you.') + '">WhatsApp</a>' : '') + '</div></div>'; }).join('');
+  }
+  function fixSave(id, btn) {
+    var c = btn.closest('[data-fix]'), o = { id: +id, ok: all('[data-ok]', c).filter(function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-ok'); }) }, e = q('.qfx', c); all('[data-f]', c).forEach(function (x) { o[x.getAttribute('data-f')] = x.value; }); e.textContent = ''; btn.disabled = true;
+    ask('fix', o).then(function (r) { if (!r.ok) { e.textContent = r.error || 'Could not save.'; btn.disabled = false; return; } say('Saved.'); W.d.fix = W.d.fix.filter(function (x) { return x.id !== +id; }); view(); setTimeout(function () { refresh(1); }, 400); }, function (x) { e.textContent = (x && x.error) || 'Connection problem. Please try again.'; btn.disabled = false; });
+  }
+  /* ---- mailbox: every e-mail from QEC to this person, also in the own Gmail ---- */
+  function mailMarks() {
+    var n = W.d ? W.d.mail : -1, rail = q('#app>aside.rail .box'), tabs = q('#app .tabs'), a = q('#qwMail'), b = q('#qwMailT'), bd = n > 0 ? '<span class="bd">' + n + '</span>' : '', on = W.on && W.pg === 'mail'; if (n == null || n < 0) { if (a) a.remove(); if (b) b.remove(); return; }
+    if (rail && !a) { a = document.createElement('button'); a.id = 'qwMail'; a.className = 'nv'; a.setAttribute('data-qw', 'mail|in'); var w = q('#qwNav'); if (w) w.parentNode.insertBefore(a, w.nextSibling); else rail.appendChild(a); }
+    if (a) { a.innerHTML = '<span class="i"></span>Mailbox' + bd; a.classList.toggle('on', on); }
+    if (tabs && !b) { b = document.createElement('button'); b.id = 'qwMailT'; b.className = 'tb'; b.setAttribute('data-qw', 'mail|in'); tabs.appendChild(b); }
+    if (b) { b.innerHTML = '<span></span>Mail' + bd; b.classList.toggle('on', on); }
+  }
+  function mails() {
+    var M = W.m, seen = function (x) { return x.seen ? '<span class="pill ' + (x.seen[0] ? 'grn' : '') + '">' + (x.seen[0] ? 'Seen' : 'Not seen') + '</span>' : ''; }; if (!M || M.wait) return '<div class="card mut">Loading…</div>'; if (M.err) return '<div class="card">' + E(M.err) + ' <button class="btn" data-qw="mail|in">Try Again</button></div>';
+    if (M.write) return '<div class="card"><b>' + (M.write.reply ? 'Reply' : 'New E-mail') + '</b><div class="mut">From ' + E(M.a) + '</div><div class="qmo">' + M.offices.map(function (o) { return '<label class="qfk"><input type="checkbox" data-to="' + o.id + '"' + (M.write.to === o.a ? ' checked' : '') + '> ' + E(o.n) + '</label>'; }).join('') + '</div><label class="fl" for="qmS">Subject</label><input class="in" id="qmS" maxlength="200" value="' + E(M.write.subject || '') + '"><label class="fl" for="qmB" style="margin-top:12px">Message</label><textarea class="in" id="qmB" rows="8" maxlength="20000"></textarea><div class="qfe qmx" role="alert"></div><div class="acts"><button class="btn p" data-qw="mailsend">Send</button><button class="btn" data-qw="mail|in">Cancel</button></div></div>';
+    if (M.one) { var x = M.one; return '<div class="card"><button class="btn" data-qw="mail|' + M.f + '">Back</button><h2 class="qmh">' + E(x.subject || 'No Subject') + '</h2><div class="mut">' + join([x.sent ? 'To ' + (x.track || []).map(function (t) { return t.n; }).join(', ') : x.from_name, when(x.at)]) + '</div>' + (x.sent ? '<div style="margin-top:8px">' + (x.track || []).map(function (t) { return '<span class="pill ' + (t.r ? 'grn' : '') + '">' + E(t.n) + ': ' + (t.r ? 'read ' + when(t.r) : 'not seen yet') + '</span>'; }).join(' ') + '</div>' : '') + '<iframe id="qmF" title="E-mail text" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>' + (x.files.length ? '<div class="mut">Attached: ' + E(x.files.join(', ')) + '. Open the same e-mail in your Gmail to download.</div>' : '') + (x.sent || !M.offices.some(function (o) { return o.a === x.from; }) ? '' : '<div class="acts"><button class="btn p" data-qw="mailreply">Reply</button></div>') + '</div>'; }
+    return '<div class="qwt"><button class="' + (M.f === 'in' ? 'on' : '') + '" data-qw="mail|in">Inbox</button><button class="' + (M.f === 'sent' ? 'on' : '') + '" data-qw="mail|sent">Sent</button><button data-qw="mailnew">Write To The Office</button></div><div class="card mut">' + E(M.a) + ' · every e-mail from QEC arrives here and in your own Gmail.</div>' + (M.items.map(function (x) { return '<button class="card qmr' + (x.unread ? ' un' : '') + '" data-qw="mailopen|' + x.id + '"><span class="mut">' + join([x.who, when(x.at)]) + ' ' + seen(x) + '</span><b>' + E(x.subject || 'No Subject') + '</b><span class="mut qmt">' + E(x.text) + '</span></button>'; }).join('') || '<div class="card mut">' + (M.f === 'in' ? 'No e-mail yet.' : 'Nothing sent yet.') + '</div>') + (M.more ? '<button class="btn" data-qw="mailmore">Show Older</button>' : '');
+  }
+  function mailFrame() { var f = q('#qmF'); if (!f) return; var fit = function () { try { f.style.height = '0px'; f.style.height = Math.max(40, f.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) {} }; f.onload = function () { fit(); [].forEach.call(f.contentDocument.images, function (g) { g.addEventListener('load', fit); }); setTimeout(fit, 400); }; f.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data:; style-src \'unsafe-inline\'"><meta name="referrer" content="no-referrer"><base target="_blank"><style>body{margin:0;font:15px/1.6 Arial,sans-serif;color:#1F1A24;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>' + W.m.one.html; }
+  function mailGo(sub, o, then) { return ask('mail/' + sub, o).then(function (r) { if (!r.ok) throw r; then(r); view(); }).catch(function (e) { var t = (e && e.error) || 'No connection. Please try again.'; if (W.m && (W.m.write || W.m.items)) { W.m.wait = 0; var x = q('.qmx'); if (x) x.textContent = t; else say(t, true); } else { W.m = { err: t, f: 'in' }; view(); } }); }
+  function mailList(f) { W.m = { wait: 1, f: f }; view(); return mailGo('list', { f: f }, function (r) { W.m = { f: f, a: r.a, offices: r.offices, items: r.items, more: r.more }; }); }
+  /* a card on every page until it is done; closing it hides it for two hours */
+  function fixNews(r) {
+    var n = (r.fix || []).length, old = q('.qwn[data-id="fix"]'); if (!n || r.me.view || (W.on && W.pg === 'fix')) { if (old) old.remove(); return; } if (old || q('.qwn') || Date.now() < (W.fx || 0)) return;
+    var c = document.createElement('div'); c.className = 'qwn qwf'; c.setAttribute('role', 'status'); c.setAttribute('data-id', 'fix'); c.innerHTML = '<button class="qwx" data-qw="fixhide" aria-label="Close">×</button><small>Correct Now</small><b>' + n + ' Student' + (n > 1 ? 's' : '') + ' With A Wrong Name Or Gmail</b><span>' + E(r.fix.slice(0, 3).map(function (x) { return x.name; }).join(', ')) + (n > 3 ? ' and ' + (n - 3) + ' more' : '') + '</span><div><button class="btn p" data-qw="fix">Correct</button></div>'; document.body.appendChild(c);
+  }
   function act(a, id, note, btn) {
     if (btn) btn.disabled = true;
     return ask('act', { id: +id, act: a, note: note || '' }).then(function (r) { if (!r.ok) { say(r.error || 'Could not save.', true); if (btn) btn.disabled = false; if (r.taken) refresh(1); return false; } return refresh(1).then(function () { return true; }); }, function () { say('Connection problem. Please try again.', true); if (btn) btn.disabled = false; });
@@ -110,10 +154,18 @@
     if (!t) { if (W.on && e.target.closest && e.target.closest('[data-tab],[data-quick],[data-log],[data-pay],[data-plan],[data-go],[data-add],[data-open],[data-editlead],[data-flt]') && !e.target.closest('#qwBox')) W.on = false; return; }
     e.preventDefault(); e.stopPropagation(); var p = t.getAttribute('data-qw').split('|');
     if (p[0] === 'hide') { var c = t.closest('.qwn'); if (c) c.remove(); return; }
-    if (p[0] === 'open') { W.on = true; view(); window.scrollTo(0, 0); refresh(1); return; }
+    if (p[0] === 'mail') { W.on = true; W.pg = 'mail'; mailList(p[1]); window.scrollTo(0, 0); return; }
+    if (p[0] === 'mailopen') { mailGo('get', { id: +p[1] }, function (r) { W.m.one = r.mail; window.scrollTo(0, 0); setTimeout(function () { refresh(1); }, 300); }); return; }
+    if (p[0] === 'mailmore') { t.disabled = true; mailGo('list', { f: W.m.f, before: W.m.items[W.m.items.length - 1].id }, function (r) { W.m.items = W.m.items.concat(r.items); W.m.more = r.more; }); return; }
+    if (p[0] === 'mailnew' || p[0] === 'mailreply') { var y = W.m.one, R = crypto.getRandomValues(new Uint8Array(10)); W.m.write = { to: p[0] === 'mailreply' ? y.from : '', subject: p[0] === 'mailreply' ? (/^re:/i.test(y.subject) ? y.subject : 'Re: ' + y.subject) : '', reply: p[0] === 'mailreply' ? y.id : 0, rid: [].map.call(R, function (v) { return ('0' + v.toString(16)).slice(-2); }).join('') }; W.m.one = null; view(); return; }
+    if (p[0] === 'mailsend') { t.disabled = true; mailGo('send', { to: all('[data-to]').filter(function (z) { return z.checked; }).map(function (z) { return z.getAttribute('data-to'); }), subject: q('#qmS').value, text: q('#qmB').value, reply: W.m.write.reply, rid: W.m.write.rid }, function () { say('Sent.'); q('#qmB').remove(); W.m.write = null; mailList('sent'); }).then(function () { t.disabled = false; }); return; }
+    if (p[0] === 'fix') { W.on = true; W.pg = 'fix'; view(); window.scrollTo(0, 0); refresh(1); return; }
+    if (p[0] === 'fixhide') { W.fx = Date.now() + 72e5; var z = t.closest('.qwn'); if (z) z.remove(); return; }
+    if (p[0] === 'fixsave') { fixSave(p[1], t); return; }
+    if (p[0] === 'open') { W.on = true; W.pg = 'web'; view(); window.scrollTo(0, 0); refresh(1); return; }
     if (p[0] === 'again') { W.wait = 0; W.err = ''; view(); refresh(1); return; }
     if (p[0] === 'tab') { W.tab = p[1]; view(); return; }
-    if (p[0] === 'grab') { t.disabled = true; t.textContent = 'Grabbing…'; ask('grab', { id: +p[1] }).then(function (r) { if (r.ok) { say('It is yours. Call now.'); W.tab = 'mine'; W.on = true; view(); } else say(r.error || 'Could not grab it.', true); t.disabled = false; t.textContent = 'Grab'; return refresh(1).then(function () { if (W.on) view(); }); }, function () { say('Connection problem. Please try again.', true); t.disabled = false; t.textContent = 'Grab'; }); return; }
+    if (p[0] === 'grab') { t.disabled = true; t.textContent = 'Grabbing…'; ask('grab', { id: +p[1] }).then(function (r) { if (r.ok) { say('It is yours. Call now.'); W.tab = 'mine'; W.on = true; W.pg = 'web'; view(); } else say(r.error || 'Could not grab it.', true); t.disabled = false; t.textContent = 'Grab'; return refresh(1).then(function () { if (W.on) view(); }); }, function () { say('Connection problem. Please try again.', true); t.disabled = false; t.textContent = 'Grab'; }); return; }
     if (p[0] === 'sell') { sell(p[1]); return; }
     if (p[0] === 'called') { act('called', p[1], '', t).then(function (k) { if (k) say('Saved.'); }); return; }
     if (p[0] === 'sold') { act('sold', p[1], '', t).then(function (k) { if (k) say('Closed as sold.'); }); return; }
@@ -131,7 +183,7 @@
     (function first() { if (signed()) { marks(); setTimeout(refresh, 2500); } else setTimeout(first, 1500); })();
   }
   var st = document.createElement('style');
-  st.textContent = '#qwNav,#qwTab{--ic:url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><circle cx=\'12\' cy=\'12\' r=\'9\'/><path d=\'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18\'/></svg>")}.nv[data-tab="sell"],.tb[data-tab="sell"]{--ic:url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><path d=\'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11\'/></svg>")}#qwTab{position:relative}#qwTab>.bd{position:absolute;top:2px;right:14%;font-size:10px!important;width:auto;min-width:16px;height:16px;line-height:16px;padding:0 4px;box-sizing:border-box;border-radius:9px;text-align:center;color:#2A0F2F;-webkit-mask:none;mask:none;opacity:1;background:var(--gold,#D3AD6B)}' +
+  st.textContent = '#qwMail,#qwMailT{--ic:url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><rect x=\'3\' y=\'5\' width=\'18\' height=\'14\' rx=\'2\'/><path d=\'M3 7l9 6 9-6\'/></svg>")}#qwMailT{position:relative}.qmr{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}.qmr b{display:block;margin:4px 0;font-weight:500}.qmr.un{border-left:5px solid var(--p,#6B2C71)}.qmr.un b{font-weight:700}.qmt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qmh{font-size:19px!important;text-transform:none!important;letter-spacing:0!important;color:inherit!important;margin:14px 0 6px;overflow-wrap:anywhere}#qmF{width:100%;border:0;display:block;height:120px;margin-top:14px}.qmo{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 12px}#qwFix,#qwFixT{--ic:url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><circle cx=\'9.5\' cy=\'8\' r=\'3.5\'/><path d=\'M3.5 20c.5-3.6 3-5.4 6-5.4M13 20.5l.5-2.4 5-5 2 2-5 5z\'/></svg>")}#qwFixT{position:relative}.qfe{color:#B3261E;font-size:13px;margin-top:5px;overflow-wrap:anywhere}.qfk{display:flex;gap:8px;align-items:center;margin-top:9px;font-size:14px}.qfk input{width:20px;height:20px;flex:none}.qwf{border-left-color:#C0392B}#qwNav,#qwTab{--ic:url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><circle cx=\'12\' cy=\'12\' r=\'9\'/><path d=\'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18\'/></svg>")}.nv[data-tab="sell"],.tb[data-tab="sell"]{--ic:url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.8\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><path d=\'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11\'/></svg>")}#qwTab{position:relative}#qwTab>.bd,#qwFixT>.bd,#qwMailT>.bd{position:absolute;top:2px;right:14%;font-size:10px!important;width:auto;min-width:16px;height:16px;line-height:16px;padding:0 4px;box-sizing:border-box;border-radius:9px;text-align:center;color:#2A0F2F;-webkit-mask:none;mask:none;opacity:1;background:var(--gold,#D3AD6B)}' +
     '.qwt{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}.qwt button{border:1px solid var(--line,#ddd);background:#fff;border-radius:999px;min-height:40px;padding:8px 16px;font-weight:600;font-size:14px;color:var(--mut,#666);cursor:pointer}.qwt button.on{background:var(--p,#6B2C71);border-color:var(--p,#6B2C71);color:#fff}' +
     '.qwc{display:flex;gap:14px;align-items:center;justify-content:space-between}.qwc>div:first-child{min-width:0;flex:1}.qwc b{overflow-wrap:anywhere}.qwc p,#qwBox .card p{margin:8px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}.qwc>.btn,.qwc>.pill{flex:none}#qwBox .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.qwask .in{margin-top:6px}.qwask .fl{display:block;margin-top:12px}' +
     '.qwn{position:fixed;right:18px;bottom:22px;z-index:60;width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:#fff;color:#1F1A24;border-radius:16px;border-left:6px solid var(--gold,#D3AD6B);box-shadow:0 18px 50px -12px rgba(42,15,47,.45);padding:16px 18px;animation:qwin .45s cubic-bezier(.2,1.2,.4,1),qwpu 2.4s ease-in-out .6s 3}.qwn small{display:block;font-weight:700;font-size:12px;color:var(--p,#6B2C71)}.qwn b{display:block;margin:4px 24px 2px 0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}.qwn span{font-size:13px;color:#6E6878;overflow-wrap:anywhere}.qwn>div{display:flex;gap:8px;margin-top:12px}.qwx{position:absolute;top:8px;right:8px;width:34px;height:34px;border:0;background:none;font-size:22px;color:#6E6878;cursor:pointer}' +
