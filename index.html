@@ -12,8 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="QEC Sales">
-<link rel="preconnect" href="https://script.google.com" crossorigin>
-<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://crm.qecacademy.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 html,body{margin:0;height:100%;background:#2A0F2F;font-family:"Inter","Hind Siliguri",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
@@ -52,7 +51,7 @@ THEME (3 Dec 2026): QEC brand theme (logo, motto, colours, icons) is layered ove
 here, so the Apps Script code is untouched. Remove THEME from SHIM to go back to the plain look.
 */
 (function () {
-var API = "https://script.google.com/macros/s/AKfycbyiU8s2-_CFezMKQaLtOLmHBuq9DOD8vQejOp1P-yAnkgAWZGuMnGjgyfxEI7VyxLEGsQ/exec";
+var API = "https://crm.qecacademy.com/exec";
 var KEY = "qecSalesPortal:" + API.slice(-12);
 var READS = { portalBoot: 1, portalHistory: 1, portalHtml: 1, ping: 1 };
 
@@ -95,8 +94,7 @@ function save(o) { try { localStorage.setItem(KEY, JSON.stringify({ v: o.v, html
 function fail() {
 document.getElementById("sp").style.display = "none";
 document.getElementById("msg").textContent = "Could not reach the portal. Check the internet connection and try again.";
-document.getElementById("act").innerHTML = '<button class="btn" onclick="location.reload()">Try again</button>' +
-'<a class="btn ghost" href="' + API + '" rel="noopener">Open backup portal</a>';
+document.getElementById("act").innerHTML = '<button class="btn" onclick="location.reload()">Try again</button>' ;
 }
 
 var cached = load();
