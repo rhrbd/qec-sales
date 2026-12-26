@@ -86,7 +86,7 @@
   function wa(p, t) { return 'https://wa.me/88' + E(p) + '?text=' + encodeURIComponent(t); }
   function line(x) { return join([x.items && x.items + (x.copies > 1 ? ' × ' + x.copies : ''), x.cls, x.area]); }
   function view() {
-    var m = q('#app main'); if (!m || !signed()) return; marks(); var h1 = q('#app .dtop h1'); if (h1) h1.textContent = W.pg === 'fix' ? 'Correct Details' : W.pg === 'mail' ? 'Mailbox' : W.pg === 'leave' ? 'Leave' : W.pg === 'inv' ? 'Invoices' : W.pg === 'late' ? 'Overdue & Late Fee' : 'Website Requests';
+    var m = q('#app main'); if (!m || !signed()) return; marks(); var h1 = q('#app .dtop h1'); if (h1) h1.textContent = W.pg === 'fix' ? 'Correct Details' : W.pg === 'mail' ? 'Mailbox' : W.pg === 'leave' ? 'Leave' : W.pg === 'inv' ? 'Invoices' : W.pg === 'late' ? 'Fees: Overdue & Clearance' : 'Website Requests';
     all('.qwn').forEach(function (n) { n.remove(); });
     var d = W.d, o = '<div id="qwBox">';
     if (!d) { m.innerHTML = o + '<div class="card">' + (W.err ? E(W.err) + ' <button class="btn" data-qw="again">Try Again</button>' : 'Loading…') + '</div></div>'; return; }
@@ -111,23 +111,35 @@
     m.innerHTML = o + '</div>';
   }
   /* ---- overdue students: monthly payers for the Office Assistant, own installments for a salesperson. The fee goes into the CRM first, then the late fee here opens the student portal ---- */
-  W.lt = { l: null, on: 0, ed: 0, err: '' };
+  W.lt = { l: null, on: 0, ed: 0, err: '', t: 'over', c: null, q: '' };
   function lateMarks() {
     var rail = q('#app>aside.rail .box'), tabs = q('#app .tabs'), a = q('#qwLate'), b = q('#qwLateT'), n = W.d ? W.d.late || 0 : 0, bd = n ? '<span class="bd">' + n + '</span>' : '', on = W.on && W.pg === 'late'; if (!W.d || W.d.late === undefined) return;
     if (rail && !a) { a = document.createElement('button'); a.id = 'qwLate'; a.className = 'nv'; a.setAttribute('data-qw', 'late'); var w = q('#qwNav'); if (w) w.parentNode.insertBefore(a, w); else rail.appendChild(a); }
-    if (a) { a.innerHTML = '<span class="i"></span>Overdue & Late Fee' + bd; a.classList.toggle('on', on); }
+    if (a) { a.innerHTML = '<span class="i"></span>Overdue & Clearance' + bd; a.classList.toggle('on', on); }
     if (tabs && !b) { b = document.createElement('button'); b.id = 'qwLateT'; b.className = 'tb'; b.setAttribute('data-qw', 'late'); tabs.appendChild(b); }
     if (b) { b.innerHTML = '<span></span>Overdue' + bd; b.classList.toggle('on', on); }
   }
   function lateLoad() { ask('late').then(function (r) { if (!r.ok) { say(r.error || 'Could not load.', true); return; } W.lt.l = r; if (W.on && W.pg === 'late' && !W.lt.ed && !typing()) view(); }, function () { say('Connection problem. Please try again.', true); }); }
   function lates() {
-    var T = W.lt.l, tk = function (n) { return '৳' + Number(n || 0).toLocaleString('en-US'); }; if (!T) return '<div class="card">Loading…</div>';
+    var T = W.lt.l, tk = function (n) { return '৳' + Number(n || 0).toLocaleString('en-US'); }, bar = '<div class="qwt" role="tablist">' + [['over', 'Overdue & Late Fee'], ['all', 'Fee Clearance']].map(function (t) { return '<button role="tab" aria-selected="' + (W.lt.t === t[0]) + '" class="' + (W.lt.t === t[0] ? 'on' : '') + '" data-qw="latetab|' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    if (W.lt.t === 'all') return bar + clears(tk); if (!T) return bar + '<div class="card">Loading…</div>';
     var O = T.items.filter(function (x) { return x.closed || x.late.length; }), S = T.items.filter(function (x) { return x.warn; }), sum = function (x) { return x.late.reduce(function (a, y) { return a + y.amt; }, 0); };
-    return '<div class="card mut">Not paid by the last day: the student portal closes, and a late fee is due' + (T.late ? ' (now ' + tk(T.late) + (T.rule && T.rule.per === 'day' ? ' for every late day' + (T.rule.max ? ', at most ' + tk(T.rule.max) : '') : ', one time') + ')' : '') + '. 1. Record the fee payment as always. 2. Press Open Portal here and write the late fee. The portal opens at once.</div>' + feeBox(T, tk) +
+    return bar + '<div class="card mut">The fee of a month is cleared by the last day of the month before (January by 31 December), an installment by its agreed day. Not paid by the last day: the student portal closes, and a late fee is due' + (T.late ? ' (now ' + tk(T.late) + (T.rule && T.rule.per === 'day' ? ' for every late day' + (T.rule.max ? ', at most ' + tk(T.rule.max) : '') : ', one time') + ')' : '') + '. 1. Record the fee payment as always. 2. Press Open Portal here and write the late fee. The portal opens at once.</div>' + feeBox(T, tk) +
       O.map(function (x) { var l = sum(x), f = W.lt.on === x.id; return '<div class="card" data-late="' + x.id + '"><div class="qfh"><div><b>' + E(x.name) + '</b><div class="mut">' + join([x.sid, x.cls, x.phone]) + '</div></div><span class="pill red">Portal Closed</span></div><div style="margin-top:8px">' + (x.hand ? 'Closed by hand. Please ask Operations.' : (x.due > 0 ? '<b>' + tk(x.due) + ' due</b> <span class="mut">since ' + day(x.since) + '</span>' : 'Fee paid') + (l ? ' · Late fee <b>' + tk(l) + '</b>' : '')) + '</div>' +
         (f && l ? '<div class="qfg"><div><label class="fl" for="qtM">Late fee paid by</label><select class="in" id="qtM"><option value="">Choose</option>' + T.ways.map(function (w) { return '<option>' + E(w) + '</option>'; }).join('') + '</select></div><div><label class="fl" for="qtR">Transaction ID or receipt number</label><input class="in" id="qtR" maxlength="60" autocomplete="off"></div></div>' : '') + '<div class="qfe qfx" role="alert"></div><div class="acts">' + (T.view || x.hand ? '' : f || !l ? '<button class="btn p" data-qw="lateopen|' + x.id + '">' + (l ? 'Received, Open Portal' : 'Open Portal') + '</button>' + (f ? '<button class="btn" data-qw="lateform|0">Cancel</button>' : '') : '<button class="btn p" data-qw="lateform|' + x.id + '">Open Portal</button>') + '<button class="btn" data-qw="invlead|' + E(x.lead) + '">Open Student</button>' + (x.phone ? '<a class="btn" href="tel:' + E(x.phone) + '">Call</a>' : '') + '</div></div>'; }).join('') + (O.length ? '' : '<div class="card mut">None of your students is overdue.</div>') +
       (S.length ? '<div class="card"><b>Closes Soon</b>' + S.map(function (x) { return '<div style="margin-top:10px"><b>' + E(x.name) + '</b> <span class="mut">' + E(x.sid) + '</span><div class="mut">' + (x.warn.n > 1 ? tk(x.warn.n) : 'Monthly fee') + ' · last day ' + day(x.warn.last) + (x.warn.off > 0 ? ' · the early bird offer ends then, ' + tk(x.warn.off) + ' more' : '') + '</div></div>'; }).join('') + '</div>' : '');
   }
+  /* ---- until when the fee of every own student is valid ---- */
+  function clearLoad() { ask('clear').then(function (r) { if (!r.ok) { say(r.error || 'Could not load.', true); return; } W.lt.c = r.fees; if (W.on && W.pg === 'late' && W.lt.t === 'all' && !typing()) view(); }, function () { say('Connection problem. Please try again.', true); }); }
+  function mName(ym) { return ym ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : ''; }
+  function clears(tk) {
+    var L = W.lt.c, k = W.lt.q.toLowerCase().trim(); if (!L) return '<div class="card">Loading…</div>';
+    var R = L.filter(function (x) { return !k || [x.name, x.sid, x.grade, x.phone].join(' ').toLowerCase().indexOf(k) >= 0; }).sort(function (a, b) { return ((a.v && a.v.til) || '9') < ((b.v && b.v.til) || '9') ? -1 : 1; });
+    return '<div class="card"><input class="in" id="qcQ" type="search" placeholder="Name, Student ID, Class Or Phone" aria-label="Search students" value="' + E(W.lt.q) + '"><div class="mut" style="margin-top:8px">' + L.length + ' students. The ones whose fee ends first are on top.</div></div>' + R.map(function (x) {
+      var v = x.v, st = x.closed ? ['red', 'Portal Closed'] : x.q || !v ? ['amb', 'To Settle'] : x.st === 'overdue' || x.over > 0 ? ['red', 'Not Cleared'] : !v.m ? ['amb', 'Not Cleared Yet'] : x.due > 0 ? ['amb', 'Installment Open'] : ['grn', 'Cleared'];
+      return '<div class="card"><div class="qfh"><div><b>' + E(x.name) + '</b><div class="mut">' + join([x.sid, x.grade, x.batch]) + '</div></div><span class="pill ' + st[0] + '">' + st[1] + '</span></div>' + (v ? '<div class="qlg"><div><span class="mut">Fee Cleared For</span><br><b>' + (v.m ? E(mName(v.from)) + (v.m > 1 ? ' to ' + E(mName(v.to)) : '') : 'No full month yet') + '</b><div class="mut">' + v.m + ' of ' + v.pm + (v.pm > 1 ? ' months' : ' month') + '</div></div><div><span class="mut">Valid Until</span><br><b>' + (v.til ? day(v.til) + ' ' + v.til.slice(0, 4) : 'No date') + '</b></div><div><span class="mut">Next Payment</span><br><b>' + (v.nx ? tk(v.nx.a) + (v.nx.d ? ' by ' + day(v.nx.d) : '') : v.go ? 'Fee of ' + E(mName(v.go)) + ', by ' + day(v.til) : 'None this year') + '</b>' + (x.by !== x.crm ? '<div class="mut">collected by the Office Assistant</div>' : '') + '</div></div>' : '') + (x.qt ? '<div class="qfe">' + E(x.qt) + '</div>' : '') + '<div class="acts"><button class="btn" data-qw="invlead|' + E(x.id) + '">Open Student</button></div></div>'; }).join('') + (R.length ? '' : '<div class="card mut">Nothing here.</div>');
+  }
+  document.addEventListener('input', function (e) { if (e.target.id !== 'qcQ') return; W.lt.q = e.target.value; var p = e.target.selectionStart; view(); var i = q('#qcQ'); if (i) { i.focus(); try { i.setSelectionRange(p, p); } catch (z) {} } });
   /* the late fee and the regular monthly fee: every salesperson may change them; old and new numbers are written in the change log */
   function feeBox(T, tk) {
     var R = T.rule; if (!R) return ''; var who = R.by ? 'Last change: ' + E(R.by) + ', ' + day(R.at) : '';
@@ -244,7 +256,8 @@
     if (p[0] === 'mailsend') { t.disabled = true; mailGo('send', { ext: q('#qmT') ? q('#qmT').value.trim() || '-' : '', to: all('[data-to]').filter(function (z) { return z.checked; }).map(function (z) { return z.getAttribute('data-to'); }), subject: q('#qmS').value, text: q('#qmB').value, reply: W.m.write.reply, rid: W.m.write.rid }, function () { say('Sent.'); q('#qmB').remove(); W.m.write = null; mailList('sent'); }).then(function () { t.disabled = false; }); return; }
     if (p[0] === 'inv') { W.on = true; W.pg = 'inv'; if (p[1]) W.iv.f = p[1]; view(); if (!p[1]) window.scrollTo(0, 0); invLoad(); return; }
     if (p[0] === 'fix') { W.on = true; W.pg = 'fix'; view(); window.scrollTo(0, 0); refresh(1); return; }
-    if (p[0] === 'late') { W.on = true; W.pg = 'late'; W.lt.on = 0; W.lt.ed = 0; view(); window.scrollTo(0, 0); var lb = q('#qwLateT'); if (lb && lb.offsetWidth) lb.parentNode.scrollLeft = lb.offsetLeft; lateLoad(); return; }
+    if (p[0] === 'latetab') { W.lt.t = p[1]; W.lt.ed = 0; view(); if (p[1] === 'all') clearLoad(); else lateLoad(); return; }
+    if (p[0] === 'late') { W.on = true; W.pg = 'late'; W.lt.t = 'over'; W.lt.on = 0; W.lt.ed = 0; view(); window.scrollTo(0, 0); var lb = q('#qwLateT'); if (lb && lb.offsetWidth) lb.parentNode.scrollLeft = lb.offsetLeft; lateLoad(); return; }
     if (p[0] === 'feeedit') { W.lt.ed = +p[1]; view(); return; }
     if (p[0] === 'feesave') { feeSave(t); return; }
     if (p[0] === 'lateform') { W.lt.on = +p[1]; view(); return; }
