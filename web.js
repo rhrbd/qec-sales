@@ -39,7 +39,7 @@
   function refresh(loud) {
     if (!signed() || W.busy || (!loud && Date.now() < W.wait)) return Promise.resolve();
     W.busy = 1; var tok = S.token;
-    return ask('list').then(function (r) {
+    return ask('list', loud ? { fresh: 1 } : null).then(function (r) {
       W.busy = 0; if (!signed() || S.token !== tok) return;
       if (!r || !r.ok) { W.err = (r && r.error) || 'Could not load.'; W.wait = Date.now() + 60000; if (W.on && !W.d) view(); return; }
       W.err = ''; if (r.pol) window.QEC_POLICY = r.pol; news(r); fixNews(r); var same = JSON.stringify(W.d) === JSON.stringify(r); W.d = r; if (!same) { marks(); if (W.on && W.pg !== 'mail' && W.pg !== 'leave' && W.pg !== 'inv' && W.pg !== 'late' && !typing()) view(); }

@@ -1,7 +1,7 @@
 /* QEC Sales Portal app shell: lets the portal install as a phone app and open offline-first.
    Only this site's own files are cached; data calls to the CRM always go to the network. */
-var CACHE = 'qec-sales-v12';
-var SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/web.js?v=17', '/install.js?v=1'];
+var CACHE = 'qec-sales-v13';
+var SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/web.js?v=18', '/install.js?v=1'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n !== CACHE; }).map(function (n) { return caches.delete(n); })); }));
